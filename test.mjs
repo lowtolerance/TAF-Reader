@@ -1,0 +1,85 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ZipFile} from 'yazl'
+import {mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import {parse} from './formats.js'
+import {library} from './library.js'
+import {DocumentView} from './view.js'
+import {reader} from './reader.js'
+import {TerminalSession} from './vendor/src/session/index.js'
+import {MemoryTransport} from './vendor/src/transport/memory.js'
+import {makeCaps} from './vendor/src/term/caps.js'
+import {runApp} from './vendor/src/runtime/index.js'
+
+async function fixture(t){
+  const dir=await mkdtemp(join(tmpdir(),'reading-'))
+  t.after(()=>rm(dir,{force:true,recursive:true}))
+  return dir
+}
+async function zip(files){
+  const z=new ZipFile(),chunks=[]
+  for(const [n,s] of Object.entries(files))z.addBuffer(Buffer.from(s),n)
+  z.end()
+  for await(const chunk of z.outputStream)chunks.push(chunk)
+  return Buffer.concat(chunks)
+}
+test('100k lines, literal search and reflow preserve source offset',()=>{
+  const v=new DocumentView({text:'a sentence to wrap\n'.repeat(99999)+'[target]'})
+  v.layout(80)
+  assert.ok(v.find('[target]'))
+  const offset=v.anchor
+  v.layout(12)
+  assert.equal(v.anchor,offset)
+  assert.equal(v.rows[v.top].line,'[target]')
+})
+test('ANSI palette, CP437, HTML and Markdown',async()=>{
+  const [a]=await parse('a.ans',Buffer.from('\x1b[31m\xdb\x1b[2;2HZ','latin1'))
+  const v=new DocumentView(a)
+  assert.equal(v.text[0],'█')
+  assert.equal(v.colors[0][0][0],4)
+  assert.equal(v.text[82],'Z')
+  assert.equal((await parse('a.nfo',[219]))[0].text,'█')
+  const [m]=await parse('a.md','# Header\n\n[test](javascript:evil)<script>oops</script>')
+  assert.match(m.text,/Header/)
+  assert.doesNotMatch(m.text,/evil|oops/)
+  assert.equal((await parse('a.html','<nav>skip</nav><article>Text</article>'))[0].text,'Text')
+})
+test('EPUB uses OPF spine and magazines open multiple articles',async()=>{
+  const bytes=await zip({'META-INF/container.xml':'<rootfile full-path="OPS/x.opf"/>',
+    'OPS/x.opf':'<package><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/><spine><itemref idref="b"/><itemref idref="a"/></spine></package>',
+    'OPS/a.xhtml':'<h1>A</h1>','OPS/b.xhtml':'<h1>B</h1>'})
+  assert.deepEqual((await parse('a.epub',bytes)).map(x=>x.title),['B','A'])
+  assert.equal((await parse('issue.zip',await zip({'x.txt':'abc','y.md':'# title'}))).length,2)
+  await assert.rejects(parse('bad.epub','bad'))
+})
+test('RSS/Atom subscription and offline reopening',async t=>{
+  const dir=await fixture(t)
+  const server=createServer((req,res)=>res.end('<rss><channel><item><title>News</title><description><![CDATA[<p>Stories</p>]]></description></item></channel></rss>'))
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  try{await library(['--subscribe','Updates','http://127.0.0.1:'+server.address().port],dir)}
+  finally{server.close()}
+  const [e]=(await library([],dir)).entries
+  assert.match((await parse(e.name,await e.load()))[0].text,/Stories/)
+  assert.equal((await parse('a.atom','<feed><entry><title>Daily</title><content>Hello</content></entry></feed>'))[0].title,'Daily')
+})
+for(const mouse of [false,true])test('reading state and '+(mouse?'SGR pointer':'keyboard'),async t=>{
+  const dir=await fixture(t),path=join(dir,'notes.txt')
+  await writeFile(path,'top\nfind me\nend')
+  const lib=await library([path],dir)
+  const wire=new MemoryTransport({caps:mouse?makeCaps('modern',{mouse:'sgr'}):makeCaps('ansi'),capacity:512})
+  const s=new TerminalSession(wire)
+  try{
+    const run=runApp(s,reader,{library:lib})
+    await new Promise(r=>setTimeout(r,80))
+    wire.send(Buffer.from((mouse?'\x1b[<0;5;3M\x1b[<0;5;3m':'\r')+'/find\rbahello\rqq'))
+    await run
+    const r=(await library([],dir)).state.items[lib.entries[0].id]
+    assert.equal(r.anchor,4)
+    assert.equal(r.marks[1].note,'hello')
+  }finally{s.close()}
+})

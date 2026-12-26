@@ -1,0 +1,1 @@
+{"name":"taf-reader","version":"0.1.0","private":true,"type":"module","engines":{"node":">=24"},"exports":{".":"./reader.js","./view":"./view.js"},"scripts":{"start":"node main.js","test":"node --test test.mjs"},"dependencies":{"htmlparser2":"^10.1.0","marked":"^17.0.6","yauzl":"^3.4.0","yazl":"^3.3.1"}}
