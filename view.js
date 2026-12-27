@@ -90,7 +90,9 @@ export class DocumentView{
   find(q,again=false,wrap=true){
     if(!q)return false
     const match=new RegExp(q.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),'giu')
-    match.lastIndex=again?this.anchor+1:0
+    // Unicode regexes round a low surrogate back to the start of its pair.
+    // Skip the entire code point or Next can repeat the same result forever.
+    match.lastIndex=again?this.anchor+(this.text.codePointAt(this.anchor)>0xffff?2:1):0
     const result=match.exec(this.text)||(wrap&&match.exec(this.text))
     if(!result)return false
     this.seek(result.index)

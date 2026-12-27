@@ -23,10 +23,17 @@ Replace the example files and URL with your own. Use the direct HTTPS feed URL. 
 | Contents and chapters | C, [ and ] |
 | Search within the open work | / then text, N for next |
 | Bookmark and annotate | B, A then text, J cycles saved marks |
+| Browse marks while reading or in contents | K opens bookmarks and notes. Enter jumps, Q returns |
+| Manage the selected mark | E edits the note, blank clears the note. X then YES removes the mark |
 | Presentation | T theme, M margins, F focus, arrows pan wide art |
 | Help and return | ? and Q |
 
-Supports UTF-8 with CP437 fallback, TXT, NFO, ASC, DIZ, static logs, Markdown, HTML text extraction, unencrypted EPUB, ZIP issues containing supported text articles, RSS and Atom. ANSI uses an 80-column CP437 canvas with basic SGR, cursor movement and clear-screen support. Links are inert. No scripts, external resources or archive entries are executed. Limits include 8 MiB files, 2 MiB feed downloads, 100 feed items, 2 MiB per archive chapter, 8 MiB combined archive text, 4096 art rows and 64 marks per title. Bookmarks use chapter index and text offset. Replacing a book with a reordered edition can move them.
+Supports UTF-8 with CP437 fallback, TXT, NFO, ASC, DIZ, static logs, Markdown, HTML text extraction, unencrypted EPUB, ZIP issues containing supported text articles, RSS and Atom. ANSI uses an 80-column CP437 canvas with basic SGR, cursor movement and clear-screen support. Links are inert. No scripts, external resources or archive entries are executed. Limits include 8 MiB files, 2 MiB feed downloads, 100 feed items, 2 MiB per archive chapter, 8 MiB combined archive text, 4096 art rows and 64 marks per title.
+
+New feed bookmarks track the article identifier across refreshes. Missing or
+ambiguous articles appear as unavailable and J skips them. Books and older
+bookmarks use chapter index and text offset. Reordering those chapters can
+move the bookmark. The mark browser works at 40×10 and on larger screens.
 
 Import DocumentView from taf-reader/view. Construct with {text} and an optional source offset, call layout(width), then move(delta), seek(offset) or find(query). Paint rows.slice(top, top + height). Reflow retains the logical anchor. The reader export accepts a TAF view with services.library. See library.js for the storage contract.
 
