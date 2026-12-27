@@ -183,7 +183,7 @@ export async function reader(ui){
         if(prompt){
           if(c==='escape')prompt=''
           else if(small||ui.cols!==w||ui.rows!==h)continue
-          else if(c==='backspace')value=value.slice(0,-1)
+          else if(c==='backspace')value=value.slice(0,measure(value,profile).at(-1)?.start??0)
           else if(c==='enter'){
             const p=prompt;prompt=''
             if(value&&p==='Find'){query=value;find(false)}

@@ -184,6 +184,15 @@ test('bookmark list edits notes, jumps, restores position and confirms removal a
   assert.deepEqual(saved.marks,[{offset:8,part:0,note:'Ho'}])
   assert.equal(saved.anchor,8)
 })
+test('Backspace removes whole graphemes when editing saved notes in CP437',async()=>{
+  const item={marks:[{part:0,offset:0,note:'Keep e\u0301🌇'}],seen:[]}
+  const lib={entries:[{id:'book',name:'book'}],state:{items:{book:item}},
+    parse:()=>[{title:'First',text:'Text'}],save(){}}
+  await browse(lib,['enter','k','e','backspace','enter','q','q','q'])
+  assert.equal(item.marks[0].note,'Keep e\u0301')
+  await browse(lib,['enter','k','e','backspace','enter','q','q','q'])
+  assert.equal(item.marks[0].note,'Keep ')
+})
 test('article marks survive reordered feed entries, old marks still work, missing IDs stay unavailable',async()=>{
   const feed={id:'test',name:'daily.rss',feed:true}
   const first={title:'First',key:'first',text:'one\nfirst target'}
