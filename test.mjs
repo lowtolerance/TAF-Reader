@@ -96,3 +96,35 @@ test('CP437 fallback keeps source offsets across reflow',async()=>{
   v.layout(6)
   assert.equal(v.anchor,5)
 })
+
+import {Screen} from './vendor/src/term/screen.js'
+test('shelf uses classic substitutions and ignores stale gestures after resize',async()=>{
+  const screen=new Screen(40,12)
+  const entry={id:'test',name:'界 title'}
+  const lib={entries:[entry],state:{items:{}},save:async()=>{}}
+  const steps=[
+    ()=>{
+      assert.ok(screen.ch.join('').includes('? title'))
+      screen.resize(50,14)
+      return {action:'press',button:0,col:0,row:11}
+    },
+    ()=>({action:'press',button:0,col:0,row:13,revision:1}),
+    ()=>({name:'char',ch:'q'})
+  ]
+  await reader({screen,get cols(){return screen.cols},get rows(){return screen.rows},
+    capabilities:{encoding:'cp437'},flush(){},services:{library:lib,read:()=>steps.shift()()}})
+  assert.equal(steps.length,0)
+})
+
+import {spawnSync} from 'node:child_process'
+import {readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+test('standalone host options never become library paths',async t=>{
+  const home=await fixture(t),path=join(home,'notes.txt')
+  await writeFile(path,'shelf sample')
+  const proc=spawnSync(process.execPath,[fileURLToPath(new URL('./main.js',import.meta.url)),
+    '--ansi','--keyboard-only','--reduced-motion','--bytes-per-second=1200',path],{
+    input:'q',env:{...process.env,TAF_READER_HOME:home},encoding:'utf8',timeout:10000})
+  assert.equal(proc.status,0,proc.stderr)
+  assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).paths,[path])
+})
