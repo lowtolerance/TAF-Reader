@@ -128,3 +128,100 @@ test('standalone host options never become library paths',async t=>{
   assert.equal(proc.status,0,proc.stderr)
   assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).paths,[path])
 })
+
+async function browse(lib,steps){
+  const screen=new Screen(40,10)
+  const read=()=>{
+    const rows=Array.from({length:screen.rows},(_,y)=>screen.ch.slice(y*screen.cols,(y+1)*screen.cols).join(''))
+    const step=steps.shift()
+    assert.ok(step,rows.join('\n'))
+    if(typeof step==='function')return step(rows,screen)
+    return step.length===1?{name:'char',ch:step}:{name:step}
+  }
+  await reader({screen,get cols(){return screen.cols},get rows(){return screen.rows},
+    capabilities:{encoding:'cp437'},flush(){},services:{library:lib,read}})
+  assert.deepEqual(steps,[])
+}
+function button(label){
+  return (rows,screen)=>{
+    const col=rows.at(-1).indexOf(label)
+    assert.ok(col>=0,rows.at(-1))
+    return {action:'press',col,row:screen.rows-1,button:0}
+  }
+}
+test('bookmark list edits notes, jumps, restores position and confirms removal after resize',async t=>{
+  const dir=await fixture(t),path=join(dir,'notes.txt')
+  await writeFile(path,'one\ntwo\nthree')
+  const lib=await library([path],dir)
+  await browse(lib,['enter','down',button('+Mark'),'down','a','H','i','enter',button('Marks'),
+    rows=>{
+      assert.match(rows[1],/BOOKMARKS AND NOTES +2\/64/)
+      assert.match(rows[2],/1 @4 notes.txt/)
+      assert.match(rows[3],/1 @8 Hi/)
+      return {name:'down'}
+    },button('Edit'),'backspace','o','enter',button('Back'),rows=>{
+      assert.match(rows[2],/^three/)
+      return {name:'char',ch:'k'}
+    },button('Open'),rows=>{
+      assert.match(rows[2],/^two/)
+      return {name:'char',ch:'k'}
+    },button('Delete'),'Y','E','S',(rows,screen)=>{
+      screen.resize(30,8)
+      return {name:'resize'}
+    },'enter',(rows,screen)=>{
+      assert.match(rows[0],/Resize/)
+      screen.resize(60,16)
+      return {name:'resize'}
+    },rows=>{
+      assert.match(rows.at(-1),/Type YES > YES_/)
+      return {name:'escape'}
+    },'x','Y','E','S','enter',rows=>{
+      assert.match(rows[1],/1\/64/)
+      assert.match(rows[2],/@8 Ho/)
+      return {name:'char',ch:'q'}
+    },'j','q','q'])
+  const saved=(await library([],dir)).state.items[lib.entries[0].id]
+  assert.deepEqual(saved.marks,[{offset:8,part:0,note:'Ho'}])
+  assert.equal(saved.anchor,8)
+})
+test('article marks survive reordered feed entries, old marks still work, missing IDs stay unavailable',async()=>{
+  const feed={id:'test',name:'daily.rss',feed:true}
+  const first={title:'First',key:'first',text:'one\nfirst target'}
+  const second={title:'Second',key:'second',text:'two\nsecond target'}
+  let sections=[first,second]
+  const lib={entries:[feed],state:{items:{}},save:async()=>{},parse:()=>sections}
+  await browse(lib,['enter','enter','down','b','q','q','q'])
+  const meta=lib.state.items.test
+  assert.ok(meta.marks[0].article)
+  sections=[second,first]
+  await browse(lib,['enter','k',rows=>{
+    assert.match(rows[2],/2 @4 First/)
+    return {name:'enter'}
+  },rows=>{
+    assert.match(rows[2],/^first target/)
+    return {name:'char',ch:'q'}
+  },'q','q'])
+  assert.equal(meta.part,1)
+  meta.marks.push({part:0,offset:4})
+  for(const updated of [[second],[first,first]]){
+    sections=updated
+    await browse(lib,['enter','k','home','enter',rows=>{
+      assert.match(rows[2],/Unavailable/)
+      assert.match(rows[8],/unavailable/)
+      return {name:'down'}
+    },'enter','j',rows=>{
+      assert.ok(rows[2].startsWith(sections[0].text.split('\n')[1]))
+      return {name:'char',ch:'q'}
+    },...(sections.length>1?['q']:[]),'q'])
+  }
+})
+test('repeated Unicode matches advance over complete code points',()=>{
+  const v=new DocumentView({text:'😀 next 😀'},0,'cp437')
+  v.layout(8)
+  assert.ok(v.find('😀'))
+  assert.equal(v.anchor,0)
+  assert.ok(v.find('😀',true))
+  assert.equal(v.anchor,8)
+  assert.ok(v.find('😀',true))
+  assert.equal(v.anchor,0)
+})
