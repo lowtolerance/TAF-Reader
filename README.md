@@ -29,3 +29,14 @@ Replace the example files and URL with your own. Use the direct HTTPS feed URL. 
 Supports UTF-8 with CP437 fallback, TXT, NFO, ASC, DIZ, static logs, Markdown, HTML text extraction, unencrypted EPUB, ZIP issues containing supported text articles, RSS and Atom. ANSI uses an 80-column CP437 canvas with basic SGR, cursor movement and clear-screen support. Links are inert. No scripts, external resources or archive entries are executed. Limits include 8 MiB files, 2 MiB feed downloads, 100 feed items, 2 MiB per archive chapter, 8 MiB combined archive text, 4096 art rows and 64 marks per title. Bookmarks use chapter index and text offset. Replacing a book with a reordered edition can move them.
 
 Import DocumentView from taf-reader/view. Construct with {text} and an optional source offset, call layout(width), then move(delta), seek(offset) or find(query). Paint rows.slice(top, top + height). Reflow retains the logical anchor. The reader export accepts a TAF view with services.library. See library.js for the storage contract.
+
+
+## TAF 1.6 client support
+
+Use `npm start -- --detect` at an interactive terminal to negotiate capabilities once.
+Startup stays passive by default. Choose `--ansi` instead for keyboard-only CP437
+or add `--keyboard-only` to disable pointer input. Add `--client-report` for a
+redacted JSON report on stderr after exit. Use a literal `--` before filenames
+matching options. Audio, file access and network permissions remain independent.
+The vendored runtime source is pinned in `vendor/TAF-REVISION`. Embedded hosts
+own their connection and should supply the scoped TAF app view directly.

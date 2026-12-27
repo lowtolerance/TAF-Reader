@@ -1,4 +1,4 @@
-import {charWidth} from './vendor/src/term/width.js'
+import {measure} from './vendor/src/term/measure.js'
 
 // Interpret a bounded 80-column ANSI canvas. Never forward escape sequences.
 function canvas(raw){
@@ -38,7 +38,8 @@ function canvas(raw){
 }
 
 export class DocumentView{
-  constructor(section,anchor=0){
+  constructor(section,anchor=0,encoding='utf8'){
+    this.encoding=encoding
     Object.assign(this,section.art?canvas(section.text):{text:section.text})
     this.anchor=anchor
     this.width=0
@@ -53,18 +54,18 @@ export class DocumentView{
     for(const line of this.text.split('\n')){
       if(!line||this.colors)this.rows.push({start,line})
       else{
-        let i=0
-        while(i<line.length){
+        // Wrap by actual displayed cells but retain the original UTF-16
+        // offsets for searching, selection and saved reading positions.
+        const runs=measure(line,{encoding:this.encoding,width:'grapheme'})
+        for(let i=0;i<runs.length;){
           let j=i,space=-1,w=0
-          while(j<line.length){
-            const c=String.fromCodePoint(line.codePointAt(j))
-            w+=charWidth(c)
-            if(w>width)break
-            j+=c.length
-            if(c===' ')space=j
+          while(j<runs.length&&w+runs[j].cells<=width){
+            w+=runs[j].cells
+            if(runs[j++].display===' ')space=j
           }
-          if(j<line.length&&space>i)j=space
-          this.rows.push({start:start+i,line:line.slice(i,j)})
+          if(j<runs.length&&space>i)j=space
+          const first=start+runs[i].start
+          this.rows.push({start:first,end:start+runs[j-1].end,line:runs.slice(i,j).map(r=>r.display).join('')})
           i=j
         }
       }

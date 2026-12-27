@@ -8,7 +8,7 @@ const clamp=(n,max)=>Math.max(0,Math.min(n,max))
 export async function reader(ui){
   const {library:lib,read}=ui.services
   const {state,entries}=lib
-  const pointer=read?null:ui.openPointer?.()
+  const pointer=read||ui.capabilities?.pointer===false?null:ui.openPointer?.()
   let revision=0,layout='',mode='shelf',index=0,queued=false,doc,sections,part=0,view,meta
   let query='',prompt='',value='',notice='',focus=false,select=null,help=false
   const record=e=>state.items[e.id]??={marks:[],seen:[]}
@@ -20,7 +20,7 @@ export async function reader(ui){
     meta.last=sections[part].key?key(sections[part].key):null
   }
   function open(n,offset=0){
-    const next=new DocumentView(sections[n],offset)
+    const next=new DocumentView(sections[n],offset,ui.capabilities?.encoding)
     next.layout(Math.max(40,ui.cols))
     part=n;view=next
     mode='read';select=null;query=''
@@ -51,7 +51,7 @@ export async function reader(ui){
   function find(again){
     for(let n=0;n<sections.length;n++){
       const idx=(part+n)%sections.length
-      const v=n?new DocumentView(sections[idx]):view
+      const v=n?new DocumentView(sections[idx],0,ui.capabilities?.encoding):view
       if(n)v.layout(view.width)
       if(v.find(query,again&&!n,false)){
         if(n){const q=query;open(idx,v.anchor);query=q}
@@ -85,14 +85,14 @@ export async function reader(ui){
         }
         if(reading){
           view.layout(w-2*pad)
-          view.rows.slice(view.top,view.top+height).forEach(({line,start},j)=>{
+          view.rows.slice(view.top,view.top+height).forEach(({line,start,end},j)=>{
             if(view.colors){
               const colors=view.colors[view.top+j]
               for(let x=0;x<w&&x+view.pan<line.length;x++){
                 const [f,g]=colors?.[x+view.pan]||[7,0]
                 b.put(x,y0+j,line[x+view.pan],{fg:f,bg:g})
               }
-            }else put(pad,y0+j,line,start<=view.anchor&&view.anchor<start+line.length&&query?accent:fg)
+            }else put(pad,y0+j,line,start<=view.anchor&&view.anchor<end&&query?accent:fg)
           })
           if(!focus)put(1,h-2,notice||((part+1)+'/'+sections.length+'   Line '+(view.top+1)+'/'+view.rows.length+'   '+(select!==null?'Selecting':meta.marks.length+' marks')),accent)
         }else{
