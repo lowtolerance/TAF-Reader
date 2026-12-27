@@ -1,7 +1,7 @@
 import {DocumentView} from './view.js'
 import {parse,clean} from './formats.js'
 import {key} from './sources.js'
-import {truncate} from './vendor/src/term/width.js'
+import {clip,measure} from './vendor/src/term/measure.js'
 
 const themes=[[7,0,11],[0,7,1],[14,0,6]]
 const clamp=(n,max)=>Math.max(0,Math.min(n,max))
@@ -69,7 +69,8 @@ export async function reader(ui){
       const [fg,bg,accent]=themes[state.theme||0]
       const pad=reading&&!view.colors?Math.min(state.margin||0,Math.floor((w-24)/2)):0
       const y0=focus&&reading?0:2,height=Math.max(1,h-y0-(focus&&reading?1:2))
-      const put=(x,y,s,color=fg,back=bg)=>b.put(x,y,truncate(clean(s).replace(/\n/g,' '),Math.max(0,w-x)),{fg:color,bg:back})
+      const profile={encoding:ui.capabilities?.encoding??'utf8',width:'grapheme'}
+      const put=(x,y,s,color=fg,back=bg)=>b.put(x,y,clip(measure(clean(s).replace(/\n/g,' '),profile),Math.max(0,w-x)),{fg:color,bg:back})
       const bar=(y,s)=>{b.fill(0,y,w,1,' ',{bg:accent});put(0,y,' '+s,0,accent)}
       index=clamp(index,list.length-1)
       const top=Math.max(0,index-height+1)
@@ -114,13 +115,14 @@ export async function reader(ui){
           lines.slice(0,lib.exchange?lines.length:7).forEach((l,i)=>put(1,i,l,15,1))
         }
       }
-      const now=[w,h,mode,index,part,focus,help].join('/')
+      const now=[w,h,mode,index,part,focus,help,queued,prompt,pad,reading?view.top:top].join('/')
       if(now!==layout){layout=now;revision++}
       if(pointer)pointer.flush(revision);else ui.flush()
       const e=read?await read():pointer?await pointer.read():{key:await ui.key()}
       if(!e)continue
       const k=e.key||e
       let c=k.ch?.toLowerCase()||k.name
+      if(e.action&&(ui.cols!==w||ui.rows!==h||e.revision!=null&&e.revision!==revision))continue
       if(help){if(c==='?'||c==='escape'||c==='q'||e.action==='press')help=false;continue}
       if(e.action){
         if(prompt||small)continue

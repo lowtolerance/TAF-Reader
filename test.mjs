@@ -96,3 +96,22 @@ test('CP437 fallback keeps source offsets across reflow',async()=>{
   v.layout(6)
   assert.equal(v.anchor,5)
 })
+
+import {Screen} from './vendor/src/term/screen.js'
+test('shelf uses classic substitutions and ignores stale gestures after resize',async()=>{
+  const screen=new Screen(40,12)
+  const entry={id:'test',name:'界 title'}
+  const lib={entries:[entry],state:{items:{}},save:async()=>{}}
+  const steps=[
+    ()=>{
+      assert.ok(screen.ch.join('').includes('? title'))
+      screen.resize(50,14)
+      return {action:'press',button:0,col:0,row:11}
+    },
+    ()=>({action:'press',button:0,col:0,row:13,revision:1}),
+    ()=>({name:'char',ch:'q'})
+  ]
+  await reader({screen,get cols(){return screen.cols},get rows(){return screen.rows},
+    capabilities:{encoding:'cp437'},flush(){},services:{library:lib,read:()=>steps.shift()()}})
+  assert.equal(steps.length,0)
+})
