@@ -1,3 +1,4 @@
+import './check-host.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ZipFile} from 'yazl'
@@ -82,4 +83,16 @@ for(const mouse of [false,true])test('reading state and '+(mouse?'SGR pointer':'
     assert.equal(r.anchor,4)
     assert.equal(r.marks[1].note,'hello')
   }finally{s.close()}
+})
+
+test('CP437 fallback keeps source offsets across reflow',async()=>{
+  const {DocumentView}=await import('./view.js')
+  const v=new DocumentView({text:'界a😀bcdef'},0,'cp437')
+  v.layout(4)
+  assert.equal(v.rows[0].line,'?a?b')
+  assert.equal(v.rows[1].start,5)
+  assert.ok(v.find('cde'))
+  assert.equal(v.anchor,5)
+  v.layout(6)
+  assert.equal(v.anchor,5)
 })
