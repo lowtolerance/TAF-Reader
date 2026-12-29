@@ -91,6 +91,13 @@ export async function parse(name,bytes){
   if(/\.(rss|atom|xml)$/i.test(name))return issue(xml(text))
   if(/\.(md|markdown)$/i.test(name))text=html(marked.parse(text))
   if(/\.html?$/i.test(name))text=html(text)
-  if(art)text=text.split('\x1a')[0]
-  return [{title:clean(name),text:art?text:clean(text),art}]
+  if(art){
+    // Read only the bounded width hint. Never execute control sequences.
+    const meta=data.subarray(-128)
+    const sauce=meta.length===128&&meta.toString('ascii',0,7)==='SAUCE00'&&meta[94]===1&&meta[95]<=1
+    const width=sauce?meta.readUInt16LE(96):0
+    if(sauce)text=decodeCP437(data.subarray(0,-128))
+    return [{title:clean(name),text:text.split('\x1a')[0],art,artWidth:width>=1&&width<=300?width:80}]
+  }
+  return [{title:clean(name),text:clean(text),art}]
 }

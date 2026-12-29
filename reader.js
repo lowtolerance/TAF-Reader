@@ -236,7 +236,7 @@ export async function reader(ui){
         }
         if(c==='f')focus=!focus
         if(c==='m')state.margin=((state.margin||0)+2)%10
-        if(c==='left'||c==='right')view.pan=clamp(view.pan+(c==='left'?-4:4),Math.max(0,80-w))
+        if(c==='left'||c==='right')view.pan=clamp(view.pan+(c==='left'?-4:4),Math.max(0,(view.artWidth??80)-w))
         if(c==='c'){remember();mode='contents';index=part}
         if(c==='['||c===']')open(clamp(part+(c==='['?-1:1),sections.length-1))
         if(c==='/'){prompt='Find';value=''}

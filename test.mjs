@@ -234,3 +234,18 @@ test('repeated Unicode matches advance over complete code points',()=>{
   assert.ok(v.find('😀',true))
   assert.equal(v.anchor,0)
 })
+
+test('ANSI follows SAUCE width and clamps pan after rotation',async()=>{
+  for(const width of [32,80,132,300]){
+    const meta=Buffer.alloc(128)
+    meta.write('SAUCE00');meta[94]=1;meta[95]=1
+    meta.writeUInt16LE(width,96)
+    const [doc]=await parse('piece.ans',Buffer.concat([Buffer.from('A'.repeat(width)+'B\x1a'),meta]))
+    const view=new DocumentView(doc)
+    view.layout(32)
+    assert.equal(view.rows[1].line[0],'B')
+    view.pan=width-32
+    view.layout(300)
+    assert.equal(view.pan,0)
+  }
+})

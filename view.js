@@ -1,7 +1,8 @@
 import {measure} from './vendor/src/term/measure.js'
 
-// Interpret a bounded 80-column ANSI canvas. Never forward escape sequences.
-function canvas(raw){
+// Interpret a bounded variable-width ANSI canvas. Never forward escape sequences.
+function canvas(raw,columns){
+  const artWidth=Number.isInteger(columns)&&columns>0&&columns<=300?columns:80
   const lines=[],colors=[]
   let x=0,y=0,fg=7,bg=0,bold=0
   const palette=[0,4,2,6,1,5,3,7]
@@ -22,25 +23,25 @@ function canvas(raw){
       if(cmd==='C')x+=n
       if(cmd==='D')x-=n
       if(cmd==='J'&&n===2){lines.length=colors.length=x=y=0}
-      x=Math.max(0,Math.min(79,x));y=Math.max(0,y)
+      x=Math.max(0,Math.min(artWidth-1,x));y=Math.max(0,y)
     }else if(token==='\n'){y++;x=0}
     else if(token==='\r')x=0
     else if(token>=' '&&token!=='\x7f'){
-      if(x>=80){y++;x=0}
+      if(x>=artWidth){y++;x=0}
       if(y>=4096)throw Error('Artwork exceeds 4096 rows')
-      lines[y]??=Array(80).fill(' ')
+      lines[y]??=Array(artWidth).fill(' ')
       colors[y]??=[]
       lines[y][x]=token
       colors[y][x++]=[fg|bold,bg]
     }
   }
-  return {text:Array.from({length:lines.length},(_,i)=>lines[i]?.join('')||'').join('\n'),colors}
+  return {artWidth,text:Array.from({length:lines.length},(_,i)=>lines[i]?.join('')||'').join('\n'),colors}
 }
 
 export class DocumentView{
   constructor(section,anchor=0,encoding='utf8'){
     this.encoding=encoding
-    Object.assign(this,section.art?canvas(section.text):{text:section.text})
+    Object.assign(this,section.art?canvas(section.text,section.artWidth):{text:section.text})
     this.anchor=anchor
     this.width=0
     this.pan=0
@@ -49,6 +50,7 @@ export class DocumentView{
     width=Math.max(4,width)
     if(this.width===width)return
     this.width=width
+    if(this.colors)this.pan=Math.min(this.pan,Math.max(0,this.artWidth-width))
     this.rows=[]
     let start=0
     for(const line of this.text.split('\n')){
