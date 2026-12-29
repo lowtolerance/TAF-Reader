@@ -49,7 +49,7 @@ export async function reader(ui){
   }
   function open(n,offset=0){
     const next=new DocumentView(sections[n],offset,ui.capabilities?.encoding)
-    next.layout(Math.max(40,ui.cols))
+    next.layout(Math.max(32,ui.cols))
     part=n;view=next
     mode='read';select=null;query=''
     if(doc.feed){
@@ -104,7 +104,7 @@ export async function reader(ui){
     if(lib.initial)try{await load(lib.initial)}catch{notice='Unable to open title'}
     while(true){
       const {screen:b,cols:w,rows:h}=ui
-      const small=w<40||h<10,reading=mode==='read',marks=mode==='marks',list=rows()
+      const small=w<32||h<10,reading=mode==='read',marks=mode==='marks',list=rows()
       const [fg,bg,accent]=themes[state.theme||0]
       const pad=reading&&!view.colors?Math.min(state.margin||0,Math.floor((w-24)/2)):0
       const y0=focus&&reading?0:2,height=Math.max(1,h-y0-(focus&&reading?1:2))
@@ -116,7 +116,7 @@ export async function reader(ui){
       const buttons=bars[mode]
       const step=Math.floor(w/buttons.length)
       b.clear();b.hideCursor()
-      if(small)put(0,0,prompt?'Resize to 40x10 or Esc to cancel':'Resize to 40x10 or Q')
+      if(small)put(0,0,prompt?'Esc cancel / Resize 32x10':'Q exit / Resize 32x10')
       else{
         b.fill(0,0,w,h,' ',{bg})
         if(y0){
