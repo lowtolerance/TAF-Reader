@@ -1,3 +1,4 @@
+import {styleBars} from './chrome.js'
 import {DocumentView} from './view.js'
 import {parse,clean} from './formats.js'
 import {key} from './sources.js'
@@ -158,6 +159,7 @@ export async function reader(ui){
       }
       const now=[w,h,mode,index,part,focus,help,queued,prompt,pad,list.length,reading?view.top:top].join('/')
       if(now!==layout){layout=now;revision++}
+      if(!state.theme) styleBars(ui, focus&&reading ? [h-1] : [0,h-1])
       if(pointer)pointer.flush(revision);else ui.flush()
       const e=read?await read():pointer?await pointer.read():{key:await ui.key()}
       if(!e)continue
